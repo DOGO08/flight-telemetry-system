@@ -44,6 +44,10 @@
           <label>To <input type="time" step="1" id="rangeEnd" class="form-control form-control-sm d-inline-block" style="width:auto"></label>
           <button class="btn btn-sm btn-outline-secondary" id="applyRange">Apply</button>
           <button class="btn btn-sm btn-outline-secondary" id="resetRange">Reset</button>
+          <div class="form-check form-switch mb-0 ms-2">
+            <input class="form-check-input" type="checkbox" id="normalizeToggle">
+            <label class="form-check-label" for="normalizeToggle" title="Scale every series to 0-1 so signals with different magnitudes are comparable">Normalize</label>
+          </div>
         </div>
       </div>
       <div class="card-body">
@@ -53,7 +57,7 @@
           {% endfor %}
         </div>
         <div class="chart-box"><canvas id="telemetryChart"></canvas></div>
-        <div class="form-text">Select up to 6 sensors. Series with two different units get a second y-axis. Long series are down-sampled for display.</div>
+        <div class="form-text">Select up to 6 sensors. Each unit (up to 3) gets its own y-axis; switch on <strong>Normalize</strong> to compare signals of very different magnitude. Long series are down-sampled for display.</div>
       </div>
     </div>
     {% endif %}
@@ -133,7 +137,7 @@
   const canvas = document.getElementById('telemetryChart');
   const flightId = {{ flight.pk }};
   const flightDate = '{{ flight.start_time|date:"Y-m-d" }}';
-  let chart = null, range = { start: '', end: '' };
+  let chart = null, range = { start: '', end: '' }, normalize = false;
 
   function selectedIds() {
     return [...document.querySelectorAll('.sensor-toggle:checked')].map(c => c.value);
@@ -146,8 +150,8 @@
     if (range.start) url += `&start=${encodeURIComponent(range.start)}`;
     if (range.end) url += `&end=${encodeURIComponent(range.end)}`;
     const payload = await FT.getJSON(url);
-    const datasets = FT.datasetsFromSeries(payload.series, true);
-    const options = FT.applyAxes(FT.lineOptions({ timeAxis: true, xTitle: 'Time' }), datasets);
+    const datasets = FT.datasetsFromSeries(payload.series, true, { normalize });
+    const options = FT.applyAxes(FT.lineOptions({ timeAxis: true, xTitle: 'Time' }), datasets, normalize);
     if (!chart) chart = new Chart(canvas, { type: 'line', data: { datasets }, options });
     else { chart.data.datasets = datasets; chart.options = options; chart.update(); }
   }
@@ -156,6 +160,7 @@
     if (selectedIds().length > 6) { e.target.checked = false; alert('Select at most 6 sensors.'); return; }
     load();
   }));
+  document.getElementById('normalizeToggle').addEventListener('change', e => { normalize = e.target.checked; load(); });
   document.getElementById('applyRange').addEventListener('click', () => {
     const s = document.getElementById('rangeStart').value, e = document.getElementById('rangeEnd').value;
     // Times are entered in the flight's local date; sent as ISO with the browser's offset.

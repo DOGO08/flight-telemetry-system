@@ -51,6 +51,24 @@ def user_flights(user):
     return Flight.objects.filter(platform__owner=user).select_related("platform").order_by("-start_time")
 
 
+PREFERRED_CHART_SENSORS = (
+    "altitude", "baro_altitude", "gps_altitude", "battery_voltage", "battery_remaining",
+    "ground_speed", "roll", "pitch",
+)
+
+
+def default_chart_sensors(stats, limit=3):
+    """Pick a readable default selection: well-known flight channels first, then whatever exists."""
+    by_name = {s["name"]: s["sensor_id"] for s in stats}
+    chosen = [by_name[n] for n in PREFERRED_CHART_SENSORS if n in by_name][:limit]
+    for s in stats:
+        if len(chosen) >= limit:
+            break
+        if s["sensor_id"] not in chosen:
+            chosen.append(s["sensor_id"])
+    return chosen
+
+
 def get_user_flight(request, pk):
     return get_object_or_404(user_flights(request.user), pk=pk)
 
@@ -255,7 +273,7 @@ def flight_detail(request, pk):
         "imports": flight.imports.all()[:5],
         "reports": flight.reports.all()[:5],
         "upload_form": TelemetryUploadForm(),
-        "default_sensor_ids": [s["sensor_id"] for s in stats[:3]],
+        "default_sensor_ids": default_chart_sensors(stats),
     }
     return render(request, "telemetry/flight_detail.html", ctx)
 
