@@ -34,8 +34,9 @@ def build_summary(flight: Flight) -> dict:
         },
         "flight": {
             "title": flight.title,
-            "start_time": flight.start_time.isoformat(),
-            "end_time": flight.end_time.isoformat() if flight.end_time else None,
+            # Flight and alert times are stored in the app's local time zone so reports match the UI.
+            "start_time": timezone.localtime(flight.start_time).isoformat(),
+            "end_time": timezone.localtime(flight.end_time).isoformat() if flight.end_time else None,
             "duration": flight.duration_display,
             "location": flight.location,
             "status": flight.get_status_display(),
@@ -49,7 +50,8 @@ def build_summary(flight: Flight) -> dict:
             for s in stats
         ],
         "alerts": [
-            {**a, "occurred_at": a["occurred_at"].isoformat() if a["occurred_at"] else None} for a in alerts
+            {**a, "occurred_at": timezone.localtime(a["occurred_at"]).isoformat() if a["occurred_at"] else None}
+            for a in alerts
         ],
         "alert_counts": overview["alerts"],
     }
@@ -78,7 +80,9 @@ def render_pdf(summary: dict) -> bytes:
 
     story = [Paragraph("Flight Summary Report", h1)]
     story.append(Paragraph(f"<b>{summary['flight']['title']}</b> — {summary['platform']['name']}", body))
-    story.append(Paragraph(f"Generated {summary['generated_at'][:19].replace('T', ' ')} UTC", small))
+    story.append(Paragraph(
+        f"Generated {summary['generated_at'][:19].replace('T', ' ')} UTC. "
+        "Flight and alert times are shown in the application's local time zone.", small))
     story.append(Spacer(1, 0.4 * cm))
 
     # Platform & flight info -------------------------------------------------
