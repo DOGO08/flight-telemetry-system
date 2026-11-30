@@ -508,8 +508,9 @@ def report_detail(request, pk):
 @login_required
 def report_download(request, pk):
     report = get_object_or_404(AnalysisReport, pk=pk, flight__platform__owner=request.user)
-    if not report.pdf_file:
-        # PDF may be missing on hosts with ephemeral disks: regenerate on the fly.
+    stored = report.pdf_file and report.pdf_file.storage.exists(report.pdf_file.name)
+    if not stored:
+        # The stored file is missing (e.g. ephemeral disk wiped by a redeploy): regenerate from the JSON summary.
         pdf = reports.render_pdf(report.summary)
         resp = HttpResponse(pdf, content_type="application/pdf")
         resp["Content-Disposition"] = f'attachment; filename="flight_report_{report.flight_id}.pdf"'

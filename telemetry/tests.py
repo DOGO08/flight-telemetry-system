@@ -187,6 +187,21 @@ class ViewTests(BaseSetup):
         r = self.client.get(reverse("api_compare_series"), {"flights": [flight.pk], "sensor": "altitude"})
         self.assertEqual(len(r.json()["series"]), 1)
 
+    def test_report_download_survives_missing_pdf_file(self):
+        """On hosts with ephemeral disks the stored PDF disappears after a redeploy; download must still work."""
+        import os
+        csv_text = generate_flight_csv(self.start, duration_s=60, rate_hz=2.0, seed=5)
+        importers.import_csv(self.flight, _upload(csv_text))
+        self.client.login(username="ana", password="pass12345")
+        self.client.post(reverse("report_generate", args=[self.flight.pk]))
+        report = AnalysisReport.objects.get(flight=self.flight)
+        self.assertTrue(os.path.exists(report.pdf_file.path))
+        os.remove(report.pdf_file.path)                       # simulate the wiped disk
+        r = self.client.get(reverse("report_download", args=[report.pk]))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r["Content-Type"], "application/pdf")
+        self.assertTrue(b"".join(r.streaming_content if r.streaming else [r.content]).startswith(b"%PDF"))
+
     def test_viewer_cannot_modify(self):
         self.client.login(username="vic", password="pass12345")
         r = self.client.get(reverse("platform_create"))
