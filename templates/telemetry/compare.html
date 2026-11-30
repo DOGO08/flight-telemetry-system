@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Compare flights{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3 text-navy">Compare flights</h1>
+<div class="card mb-3"><div class="card-body">
+  <form method="get" class="row g-3">
+    <div class="col-lg-8">
+      <label class="form-label small mb-1">Flights (select 2 – 5 with telemetry)</label>
+      <select class="form-select" name="flights" multiple size="6">
+        {% for f in flights %}<option value="{{ f.pk }}" {% if f.pk in selected_ids %}selected{% endif %}>{{ f.title }} — {{ f.platform.name }} ({{ f.start_time|date:"d M Y" }}, {{ f.record_count|intcomma }} records)</option>{% endfor %}
+      </select>
+      <div class="form-text">Hold Ctrl / ⌘ to select several flights.</div>
+    </div>
+    <div class="col-lg-4">
+      <label class="form-label small mb-1">Sensor (present in all selected flights)</label>
+      <select class="form-select" name="sensor">
+        {% for n in sensor_names %}<option value="{{ n }}" {% if n == sensor_name %}selected{% endif %}>{{ n }}</option>{% empty %}<option value="">— select flights first —</option>{% endfor %}
+      </select>
+      <button class="btn btn-navy w-100 mt-3">Compare</button>
+    </div>
+  </form>
+</div></div>
+
+{% if selected and sensor_name %}
+<div class="card mb-3">
+  <div class="card-header">{{ sensor_name }} — time since flight start</div>
+  <div class="card-body"><div class="chart-box"><canvas id="compareChart"></canvas></div></div>
+</div>
+<div class="card">
+  <div class="card-header">Statistics for {{ sensor_name }}</div>
+  <div class="table-responsive"><table class="table table-sm mb-0">
+    <thead class="table-light"><tr><th>Flight</th><th>Platform</th><th>Date</th><th>Duration</th><th class="text-end">Samples</th><th class="text-end">Min</th><th class="text-end">Max</th><th class="text-end">Mean</th><th class="text-end">Std</th></tr></thead>
+    <tbody>
+    {% for row in stats %}
+      <tr><td><a href="{{ row.flight.get_absolute_url }}">{{ row.flight.title }}</a></td><td>{{ row.flight.platform.name }}</td><td>{{ row.flight.start_time|date:"d M Y" }}</td><td class="mono">{{ row.flight.duration_display }}</td>
+        {% if row.stat %}<td class="text-end">{{ row.stat.count|intcomma }}</td><td class="text-end mono">{{ row.stat.min|floatformat:3 }}</td><td class="text-end mono">{{ row.stat.max|floatformat:3 }}</td><td class="text-end mono">{{ row.stat.mean|floatformat:3 }}</td><td class="text-end mono">{{ row.stat.std|floatformat:3 }}</td>
+        {% else %}<td colspan="5" class="text-secondary">no data</td>{% endif %}</tr>
+    {% endfor %}
+    </tbody></table></div>
+</div>
+{% elif selected %}
+<div class="alert alert-warning">The selected flights have no sensor in common.</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if selected and sensor_name %}
+<script>
+(async function () {
+  const params = new URLSearchParams();
+  {% for id in selected_ids %}params.append('flights', '{{ id }}');{% endfor %}
+  params.set('sensor', '{{ sensor_name|escapejs }}');
+  const payload = await FT.getJSON('/api/compare/?' + params.toString());
+  const datasets = FT.datasetsFromSeries(payload.series, false).map(d => ({ ...d, yAxisID: 'y' }));
+  const unit = payload.series[0] ? payload.series[0].unit : '';
+  new Chart(document.getElementById('compareChart'), {
+    type: 'line', data: { datasets },
+    options: FT.lineOptions({ timeAxis: false, xTitle: 'Seconds since flight start', yTitle: unit }),
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

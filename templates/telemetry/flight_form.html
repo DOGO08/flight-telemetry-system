@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{% if object %}Edit{% else %}New{% endif %} flight{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-lg-7">
+  <div class="card"><div class="card-header">{% if object %}Edit flight{% else %}Create a flight record{% endif %}</div>
+    <div class="card-body">
+      {% if not form.fields.platform.queryset %}<div class="alert alert-warning">You need to <a href="{% url 'platform_create' %}">register a platform</a> first.</div>{% endif %}
+      <form method="post" novalidate>{% csrf_token %}{% include "telemetry/_form.html" %}
+      <p class="form-text">The end time is filled in automatically from imported telemetry when left empty.</p>
+      <button class="btn btn-navy">Save</button> <a class="btn btn-outline-secondary" href="{% url 'flight_list' %}">Cancel</a></form></div></div>
+</div></div>
+{% endblock %}

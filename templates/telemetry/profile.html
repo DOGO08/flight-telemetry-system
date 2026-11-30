@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Profile{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-lg-6">
+  <div class="card">
+    <div class="card-header">My profile</div>
+    <div class="card-body">
+      <dl class="row small mb-3">
+        <dt class="col-4">Username</dt><dd class="col-8">{{ user.username }}</dd>
+        <dt class="col-4">Role</dt><dd class="col-8">{{ user.get_role_display }}{% if not user.can_edit %} <span class="text-secondary">(read-only)</span>{% endif %}</dd>
+        <dt class="col-4">Member since</dt><dd class="col-8">{{ user.date_joined|date:"d M Y" }}</dd>
+      </dl>
+      <form method="post">{% csrf_token %}
+        {% for field in form %}
+        <div class="mb-3"><label class="form-label">{{ field.label }}</label>{{ field }}
+          {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+        {% endfor %}
+        <button class="btn btn-navy">Save</button>
+        <a class="btn btn-outline-secondary" href="{% url 'password_change' %}">Change password</a>
+      </form>
+    </div>
+  </div>
+</div></div>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Sensor{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-lg-6">
+  <div class="card"><div class="card-header">{% if object %}Edit sensor{% else %}Add sensor{% endif %} · {{ platform.name }}</div>
+    <div class="card-body"><form method="post" novalidate>{% csrf_token %}{% include "telemetry/_form.html" %}
+      <button class="btn btn-navy">Save</button> <a class="btn btn-outline-secondary" href="{{ platform.get_absolute_url }}">Cancel</a></form></div></div>
+</div></div>
+{% endblock %}

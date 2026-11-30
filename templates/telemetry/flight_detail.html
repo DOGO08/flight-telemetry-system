@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}{{ flight.title }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small"><li class="breadcrumb-item"><a href="{% url 'flight_list' %}">Flights</a></li><li class="breadcrumb-item active">{{ flight.title }}</li></ol></nav>
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1 text-navy">{{ flight.title }}</h1>
+    <div class="text-secondary small">
+      <a href="{{ flight.platform.get_absolute_url }}">{{ flight.platform.name }}</a> · {{ flight.platform.get_platform_type_display }}
+      · {{ flight.start_time|date:"d M Y H:i:s" }}{% if flight.end_time %} → {{ flight.end_time|date:"H:i:s" }}{% endif %}
+      · duration <span class="mono">{{ flight.duration_display }}</span>
+      {% if flight.location %} · <i class="bi bi-geo-alt"></i> {{ flight.location }}{% endif %}
+      · <span class="badge {% if flight.status == 'completed' %}text-bg-success{% elif flight.status == 'aborted' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">{{ flight.get_status_display }}</span>
+    </div>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'flight_export_csv' flight.pk %}"><i class="bi bi-download"></i> CSV</a>
+    {% if user.can_edit %}
+    <form method="post" action="{% url 'flight_analyze' flight.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary"><i class="bi bi-search"></i> Run analysis</button></form>
+    <form method="post" action="{% url 'report_generate' flight.pk %}">{% csrf_token %}<button class="btn btn-sm btn-navy"><i class="bi bi-file-earmark-pdf"></i> Generate report</button></form>
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'flight_update' flight.pk %}">Edit</a>
+    <a class="btn btn-sm btn-outline-danger" href="{% url 'flight_delete' flight.pk %}">Delete</a>
+    {% endif %}
+  </div>
+</div>
+{% if flight.notes %}<p class="small">{{ flight.notes|linebreaksbr }}</p>{% endif %}
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-md-3"><div class="card stat-tile"><div class="card-body py-2"><div class="label">Records</div><div class="value">{{ overview.records|intcomma }}</div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card stat-tile"><div class="card-body py-2"><div class="label">Sensors</div><div class="value">{{ overview.sensors }}</div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card stat-tile"><div class="card-body py-2"><div class="label">Alerts</div><div class="value {% if overview.alerts.critical %}text-danger{% endif %}">{{ overview.alerts.total }}</div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card stat-tile"><div class="card-body py-2"><div class="label">Data span</div><div class="value fs-6 mt-2">{% if overview.first %}{{ overview.first|date:"H:i:s" }} – {{ overview.last|date:"H:i:s" }}{% else %}—{% endif %}</div></div></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-9">
+    {% if sensors %}
+    <div class="card mb-3">
+      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span>Telemetry chart</span>
+        <div class="d-flex flex-wrap gap-2 align-items-center small">
+          <label>From <input type="time" step="1" id="rangeStart" class="form-control form-control-sm d-inline-block" style="width:auto"></label>
+          <label>To <input type="time" step="1" id="rangeEnd" class="form-control form-control-sm d-inline-block" style="width:auto"></label>
+          <button class="btn btn-sm btn-outline-secondary" id="applyRange">Apply</button>
+          <button class="btn btn-sm btn-outline-secondary" id="resetRange">Reset</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="d-flex flex-wrap gap-3 mb-2 small">
+          {% for s in sensors %}
+            <label class="sensor-check form-check-label"><input type="checkbox" class="form-check-input sensor-toggle" value="{{ s.id }}" {% if s.id in default_sensor_ids %}checked{% endif %}> {{ s.label }}</label>
+          {% endfor %}
+        </div>
+        <div class="chart-box"><canvas id="telemetryChart"></canvas></div>
+        <div class="form-text">Select up to 6 sensors. Series with two different units get a second y-axis. Long series are down-sampled for display.</div>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="card mb-3">
+      <div class="card-header">Summary statistics</div>
+      <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead class="table-light"><tr><th>Sensor</th><th>Unit</th><th class="text-end">Samples</th><th class="text-end">Min</th><th class="text-end">Max</th><th class="text-end">Mean</th><th class="text-end">Std</th><th class="text-end">First</th><th class="text-end">Last</th></tr></thead>
+        <tbody>
+        {% for s in stats %}
+          <tr><td>{{ s.label }}</td><td>{{ s.unit|default:"—" }}</td><td class="text-end">{{ s.count|intcomma }}</td><td class="text-end mono">{{ s.min|floatformat:3 }}</td><td class="text-end mono">{{ s.max|floatformat:3 }}</td><td class="text-end mono">{{ s.mean|floatformat:3 }}</td><td class="text-end mono">{{ s.std|floatformat:3 }}</td><td class="text-end mono">{{ s.first|floatformat:3 }}</td><td class="text-end mono">{{ s.last|floatformat:3 }}</td></tr>
+        {% empty %}
+          <tr><td colspan="9" class="text-center text-secondary py-4">No telemetry imported yet. Use the import panel to upload a CSV or PX4 ULog file.</td></tr>
+        {% endfor %}
+        </tbody></table></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">Alerts and notices ({{ alerts|length }})</div>
+      <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead class="table-light"><tr><th>Severity</th><th>Type</th><th>Time</th><th>Message</th><th></th></tr></thead>
+        <tbody>
+        {% for a in alerts %}
+          <tr class="{% if a.is_acknowledged %}text-secondary{% endif %}">
+            <td class="fw-semibold severity-{{ a.severity }}">{{ a.get_severity_display }}</td>
+            <td>{{ a.get_alert_type_display }}</td>
+            <td class="mono">{{ a.occurred_at|date:"H:i:s"|default:"—" }}</td>
+            <td class="small">{{ a.message }}</td>
+            <td class="text-end">{% if user.can_edit %}<form method="post" action="{% url 'alert_acknowledge' a.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ flight.get_absolute_url }}"><button class="btn btn-sm btn-link p-0" title="Toggle acknowledged">{% if a.is_acknowledged %}<i class="bi bi-check-circle-fill text-success"></i>{% else %}<i class="bi bi-circle"></i>{% endif %}</button></form>{% endif %}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="text-center text-secondary py-3">No alerts. Run analysis after importing data.</td></tr>
+        {% endfor %}
+        </tbody></table></div>
+    </div>
+  </div>
+
+  <div class="col-xl-3">
+    {% if user.can_edit %}
+    <div class="card mb-3">
+      <div class="card-header"><i class="bi bi-upload me-1"></i>Import telemetry</div>
+      <div class="card-body">
+        <form method="post" action="{% url 'flight_import' flight.pk %}" enctype="multipart/form-data">{% csrf_token %}
+          {% with form=upload_form %}{% include "telemetry/_form.html" %}{% endwith %}
+          <button class="btn btn-navy w-100">Import</button>
+        </form>
+        <div class="form-text mt-2">CSV: <code>timestamp,altitude,...</code> — timestamps may be ISO dates or seconds since flight start. ULog: downloaded from PX4 Flight Review.</div>
+      </div>
+    </div>
+    {% endif %}
+    <div class="card mb-3">
+      <div class="card-header">Import history</div>
+      <ul class="list-group list-group-flush small">
+        {% for i in imports %}
+          <li class="list-group-item"><a href="{% url 'import_detail' i.pk %}">{{ i.file_name|truncatechars:30 }}</a>
+            <span class="badge float-end {% if i.status == 'success' %}text-bg-success{% elif i.status == 'partial' %}text-bg-warning{% else %}text-bg-danger{% endif %}">{{ i.get_status_display }}</span><br>
+            <span class="text-secondary">{{ i.created_at|date:"d M H:i" }} · {{ i.accepted_records|intcomma }} records</span></li>
+        {% empty %}<li class="list-group-item text-secondary">No imports yet.</li>{% endfor %}
+      </ul>
+    </div>
+    <div class="card">
+      <div class="card-header">Reports</div>
+      <ul class="list-group list-group-flush small">
+        {% for r in reports %}
+          <li class="list-group-item"><a href="{% url 'report_detail' r.pk %}">{{ r.created_at|date:"d M Y H:i" }}</a>
+            <a class="float-end" href="{% url 'report_download' r.pk %}" title="Download PDF"><i class="bi bi-file-earmark-pdf"></i></a></li>
+        {% empty %}<li class="list-group-item text-secondary">No reports generated.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+{% if sensors %}
+<script>
+(function () {
+  const canvas = document.getElementById('telemetryChart');
+  const flightId = {{ flight.pk }};
+  const flightDate = '{{ flight.start_time|date:"Y-m-d" }}';
+  let chart = null, range = { start: '', end: '' };
+
+  function selectedIds() {
+    return [...document.querySelectorAll('.sensor-toggle:checked')].map(c => c.value);
+  }
+
+  async function load() {
+    const ids = selectedIds();
+    if (!ids.length) { if (chart) { chart.data.datasets = []; chart.update(); } return; }
+    let url = `/api/flights/${flightId}/series/?sensors=${ids.join(',')}`;
+    if (range.start) url += `&start=${encodeURIComponent(range.start)}`;
+    if (range.end) url += `&end=${encodeURIComponent(range.end)}`;
+    const payload = await FT.getJSON(url);
+    const datasets = FT.datasetsFromSeries(payload.series, true);
+    const options = FT.applyAxes(FT.lineOptions({ timeAxis: true, xTitle: 'Time' }), datasets);
+    if (!chart) chart = new Chart(canvas, { type: 'line', data: { datasets }, options });
+    else { chart.data.datasets = datasets; chart.options = options; chart.update(); }
+  }
+
+  document.querySelectorAll('.sensor-toggle').forEach(cb => cb.addEventListener('change', e => {
+    if (selectedIds().length > 6) { e.target.checked = false; alert('Select at most 6 sensors.'); return; }
+    load();
+  }));
+  document.getElementById('applyRange').addEventListener('click', () => {
+    const s = document.getElementById('rangeStart').value, e = document.getElementById('rangeEnd').value;
+    // Times are entered in the flight's local date; sent as ISO with the browser's offset.
+    range.start = s ? new Date(`${flightDate}T${s}`).toISOString() : '';
+    range.end = e ? new Date(`${flightDate}T${e}`).toISOString() : '';
+    load();
+  });
+  document.getElementById('resetRange').addEventListener('click', () => {
+    range = { start: '', end: '' };
+    document.getElementById('rangeStart').value = ''; document.getElementById('rangeEnd').value = '';
+    load();
+  });
+  load();
+})();
+</script>
+{% endif %}
+{% endblock %}

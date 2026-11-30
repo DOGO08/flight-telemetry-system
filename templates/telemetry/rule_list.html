@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Threshold rules{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0 text-navy">Threshold rules</h1>
+  {% if user.can_edit %}<a class="btn btn-navy btn-sm" href="{% url 'rule_create' %}"><i class="bi bi-plus-lg"></i> New rule</a>{% endif %}
+</div>
+<p class="text-secondary small">A rule raises an alert when a sensor value falls outside the configured range. Rules are applied when you run analysis on a flight (automatically after each import).</p>
+<div class="card">
+  <div class="table-responsive"><table class="table table-sm table-hover mb-0">
+    <thead class="table-light"><tr><th>Sensor</th><th>Scope</th><th class="text-end">Min</th><th class="text-end">Max</th><th>Severity</th><th>Active</th>{% if user.can_edit %}<th></th>{% endif %}</tr></thead>
+    <tbody>
+    {% for r in rules %}
+      <tr>
+        <td class="mono">{{ r.sensor_name }}</td>
+        <td>{{ r.platform.name|default:"All platforms" }}</td>
+        <td class="text-end mono">{{ r.min_value|default_if_none:"—" }}</td>
+        <td class="text-end mono">{{ r.max_value|default_if_none:"—" }}</td>
+        <td class="fw-semibold severity-{{ r.severity }}">{{ r.get_severity_display }}</td>
+        <td>{% if r.is_active %}<i class="bi bi-check-circle-fill text-success"></i>{% else %}<i class="bi bi-pause-circle text-secondary"></i>{% endif %}</td>
+        {% if user.can_edit %}<td class="text-end text-nowrap"><a class="text-secondary me-2" href="{% url 'rule_update' r.pk %}"><i class="bi bi-pencil"></i></a><a class="text-danger" href="{% url 'rule_delete' r.pk %}"><i class="bi bi-trash"></i></a></td>{% endif %}
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="text-center text-secondary py-4">No rules defined.</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+</div>
+{% endblock %}

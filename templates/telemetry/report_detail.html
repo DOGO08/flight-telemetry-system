@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}{{ report.title }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small"><li class="breadcrumb-item"><a href="{% url 'report_list' %}">Reports</a></li><li class="breadcrumb-item active">{{ report.title }}</li></ol></nav>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div><h1 class="h3 mb-1 text-navy">{{ report.title }}</h1>
+    <div class="text-secondary small">Generated {{ report.created_at|date:"d M Y H:i" }} by {{ report.user.full_name|default:"—" }} · <a href="{{ report.flight.get_absolute_url }}">open flight</a></div></div>
+  <div><a class="btn btn-navy btn-sm" href="{% url 'report_download' report.pk %}"><i class="bi bi-file-earmark-pdf"></i> Download PDF</a>
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'report_json' report.pk %}">Download JSON</a></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="card"><div class="card-header">1. Platform and flight</div>
+      <div class="card-body small"><dl class="row mb-0">
+        <dt class="col-5">Platform</dt><dd class="col-7">{{ summary.platform.name }} ({{ summary.platform.type }})</dd>
+        <dt class="col-5">Manufacturer</dt><dd class="col-7">{{ summary.platform.manufacturer|default:"—" }} {{ summary.platform.model }}</dd>
+        <dt class="col-5">Start</dt><dd class="col-7">{{ summary.flight.start_time|slice:":19" }}</dd>
+        <dt class="col-5">End</dt><dd class="col-7">{{ summary.flight.end_time|slice:":19"|default:"—" }}</dd>
+        <dt class="col-5">Duration</dt><dd class="col-7 mono">{{ summary.flight.duration }}</dd>
+        <dt class="col-5">Location</dt><dd class="col-7">{{ summary.flight.location|default:"—" }}</dd>
+        <dt class="col-5">Status</dt><dd class="col-7">{{ summary.flight.status }}</dd>
+        <dt class="col-5">Records</dt><dd class="col-7">{{ summary.records|intcomma }} across {{ summary.sensor_count }} sensors</dd>
+      </dl>{% if summary.flight.notes %}<hr><p class="mb-0">{{ summary.flight.notes }}</p>{% endif %}</div></div>
+  </div>
+  <div class="col-lg-8">
+    <div class="card mb-3"><div class="card-header">2. Telemetry statistics</div>
+      <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead class="table-light"><tr><th>Sensor</th><th>Unit</th><th class="text-end">Samples</th><th class="text-end">Min</th><th class="text-end">Max</th><th class="text-end">Mean</th><th class="text-end">Std</th></tr></thead>
+        <tbody>{% for s in summary.statistics %}<tr><td>{{ s.label }}</td><td>{{ s.unit|default:"—" }}</td><td class="text-end">{{ s.count|intcomma }}</td><td class="text-end mono">{{ s.min|floatformat:3 }}</td><td class="text-end mono">{{ s.max|floatformat:3 }}</td><td class="text-end mono">{{ s.mean|floatformat:3 }}</td><td class="text-end mono">{{ s.std|floatformat:3 }}</td></tr>
+        {% empty %}<tr><td colspan="7" class="text-secondary text-center py-3">No telemetry.</td></tr>{% endfor %}</tbody></table></div></div>
+    <div class="card"><div class="card-header">3. Detected notices ({{ summary.alert_counts.total }})</div>
+      <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead class="table-light"><tr><th>Severity</th><th>Type</th><th>Time</th><th>Message</th></tr></thead>
+        <tbody>{% for a in summary.alerts %}<tr><td class="fw-semibold severity-{{ a.severity }}">{{ a.severity|title }}</td><td>{{ a.alert_type }}</td><td class="mono">{{ a.occurred_at|slice:"11:19"|default:"—" }}</td><td class="small">{{ a.message }}</td></tr>
+        {% empty %}<tr><td colspan="4" class="text-secondary text-center py-3">No alerts at the time of the report.</td></tr>{% endfor %}</tbody></table></div></div>
+  </div>
+</div>
+{% endblock %}

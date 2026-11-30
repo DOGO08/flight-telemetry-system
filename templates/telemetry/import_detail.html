@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Import log{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small"><li class="breadcrumb-item"><a href="{% url 'flight_list' %}">Flights</a></li><li class="breadcrumb-item"><a href="{{ imp.flight.get_absolute_url }}">{{ imp.flight.title }}</a></li><li class="breadcrumb-item active">Import</li></ol></nav>
+<div class="card">
+  <div class="card-header">Import log · {{ imp.file_name }}
+    <span class="badge float-end {% if imp.status == 'success' %}text-bg-success{% elif imp.status == 'partial' %}text-bg-warning{% else %}text-bg-danger{% endif %}">{{ imp.get_status_display }}</span></div>
+  <div class="card-body">
+    <dl class="row small">
+      <dt class="col-sm-3">Format</dt><dd class="col-sm-9">{{ imp.get_file_format_display }}</dd>
+      <dt class="col-sm-3">Imported by</dt><dd class="col-sm-9">{{ imp.user.full_name|default:"—" }} on {{ imp.created_at|date:"d M Y H:i:s" }}</dd>
+      <dt class="col-sm-3">Rows / messages read</dt><dd class="col-sm-9">{{ imp.total_rows|intcomma }}</dd>
+      <dt class="col-sm-3">Records accepted</dt><dd class="col-sm-9">{{ imp.accepted_records|intcomma }}</dd>
+      <dt class="col-sm-3">Rows rejected</dt><dd class="col-sm-9">{{ imp.rejected_rows|intcomma }}</dd>
+    </dl>
+    <h2 class="h6">Validation messages</h2>
+    <pre class="log">{{ imp.log|default:"(no messages)" }}</pre>
+  </div>
+</div>
+{% endblock %}

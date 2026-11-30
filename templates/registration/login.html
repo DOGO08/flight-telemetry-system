@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<div class="card auth-card">
+  <div class="card-body p-4">
+    <h1 class="h4 mb-1 text-navy"><i class="bi bi-airplane-engines me-2"></i>Sign in</h1>
+    <p class="text-secondary small mb-4">Multi-Platform Flight Telemetry and Data Analysis System</p>
+    {% if form.errors %}<div class="alert alert-danger py-2">Invalid username or password.</div>{% endif %}
+    <form method="post">{% csrf_token %}
+      <div class="mb-3"><label class="form-label">Username</label><input class="form-control" name="username" autofocus required value="{{ form.username.value|default:'' }}"></div>
+      <div class="mb-3"><label class="form-label">Password</label><input class="form-control" type="password" name="password" required></div>
+      <input type="hidden" name="next" value="{{ next }}">
+      <button class="btn btn-navy w-100">Sign in</button>
+    </form>
+    <p class="text-center small mt-3 mb-0">No account yet? <a href="{% url 'register' %}">Register</a></p>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Alerts{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <h1 class="h3 mb-0 text-navy">Alerts</h1>
+  <div class="btn-group btn-group-sm">
+    <a class="btn btn-outline-secondary {% if not severity and not request.GET.open %}active{% endif %}" href="{% url 'alert_list' %}">All</a>
+    <a class="btn btn-outline-secondary {% if request.GET.open %}active{% endif %}" href="?open=1">Open</a>
+    <a class="btn btn-outline-danger {% if severity == 'critical' %}active{% endif %}" href="?severity=critical">Critical</a>
+    <a class="btn btn-outline-warning {% if severity == 'warning' %}active{% endif %}" href="?severity=warning">Warning</a>
+    <a class="btn btn-outline-primary {% if severity == 'info' %}active{% endif %}" href="?severity=info">Info</a>
+  </div>
+</div>
+<div class="card">
+  <div class="table-responsive"><table class="table table-sm table-hover mb-0">
+    <thead class="table-light"><tr><th>Severity</th><th>Type</th><th>Flight</th><th>Sensor</th><th>Message</th><th>Detected</th><th></th></tr></thead>
+    <tbody>
+    {% for a in page %}
+      <tr class="{% if a.is_acknowledged %}text-secondary{% endif %}">
+        <td class="fw-semibold severity-{{ a.severity }}">{{ a.get_severity_display }}</td>
+        <td>{{ a.get_alert_type_display }}</td>
+        <td><a href="{{ a.flight.get_absolute_url }}">{{ a.flight.title }}</a><br><small class="text-secondary">{{ a.flight.platform.name }}</small></td>
+        <td class="mono">{{ a.sensor.name|default:"—" }}</td>
+        <td class="small">{{ a.message }}</td>
+        <td class="small text-nowrap">{{ a.created_at|date:"d M H:i" }}</td>
+        <td>{% if user.can_edit %}<form method="post" action="{% url 'alert_acknowledge' a.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn btn-sm btn-link p-0">{% if a.is_acknowledged %}<i class="bi bi-check-circle-fill text-success"></i>{% else %}<i class="bi bi-circle"></i>{% endif %}</button></form>{% endif %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="text-center text-secondary py-4">No alerts.</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% if page.paginator.num_pages > 1 %}
+  <div class="card-footer bg-white small">Page {{ page.number }}/{{ page.paginator.num_pages }}
+    {% if page.has_previous %}<a class="ms-3" href="?page={{ page.previous_page_number }}{% if severity %}&severity={{ severity }}{% endif %}">‹ Prev</a>{% endif %}
+    {% if page.has_next %}<a class="ms-3" href="?page={{ page.next_page_number }}{% if severity %}&severity={{ severity }}{% endif %}">Next ›</a>{% endif %}</div>
+  {% endif %}
+</div>
+{% endblock %}

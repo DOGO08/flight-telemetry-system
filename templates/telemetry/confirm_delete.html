@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Confirm deletion{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-lg-5">
+  <div class="card border-danger"><div class="card-header text-danger">Confirm deletion</div>
+    <div class="card-body">
+      <p>Are you sure you want to delete <strong>{{ object }}</strong>? Related data (flights, telemetry records, alerts, reports) will be removed as well. This cannot be undone.</p>
+      <form method="post">{% csrf_token %}
+        <button class="btn btn-danger">Delete</button>
+        <a class="btn btn-outline-secondary" href="javascript:history.back()">Cancel</a>
+      </form>
+    </div></div>
+</div></div>
+{% endblock %}
